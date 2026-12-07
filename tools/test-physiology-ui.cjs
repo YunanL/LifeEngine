@@ -1,0 +1,24 @@
+const assert=require('node:assert/strict');
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+(async()=>{const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})});try{
+ const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.addInitScript(()=>localStorage.setItem('lifeengine.desktopAudio','off'));
+ await page.goto(process.env.LIFEENGINE_TEST_URL||'http://localhost:8767');await page.waitForSelector('[data-eye-pet][data-expression]');
+ await page.evaluate(async()=>{await action('reset',{presets:['companion'],randomness:1});await action('edit',{pet_id:'0',state:{sleep_pressure:.85,energy:.35}});await action('step',{seconds:1});});
+ assert.match(await page.textContent('.body-phase'),/困倦/);
+ await page.click('[data-tab="state"]');await page.locator('#param-noise_wake_probability').fill('0');await page.locator('#param-noise_wake_probability').dispatchEvent('change');await page.waitForFunction(()=>!busy);
+ assert.equal(await page.evaluate(()=>sim.pets[0].physiology.noise_wake_probability),0);
+ await page.evaluate(()=>action('step',{seconds:90}));
+ await page.waitForFunction(()=>document.querySelector('[data-eye-pet]').dataset.expression==='asleep');
+ assert.match(await page.textContent('.body-phase'),/熟睡/);
+ const seq=await page.evaluate(()=>sim.pets[0].voice.sequence);
+ await page.evaluate(()=>action('event',{type:'noise',source:'environment',intensity:1,suddenness:1}));
+ assert.equal(await page.evaluate(()=>sim.pets[0].appraisal.ignored_sleep),true);
+ await page.evaluate(()=>action('event',{type:'touch',source:'owner',intensity:.3}));
+ await page.waitForFunction(()=>document.querySelector('[data-eye-pet]').dataset.expression==='sleepy');
+ assert.match(await page.textContent('.body-phase'),/被唤醒/);
+ await page.evaluate(()=>action('step',{seconds:31}));
+ await page.waitForFunction(()=>document.querySelector('[data-eye-pet]').dataset.expression==='asleep');
+ assert.match(await page.textContent('.body-phase'),/熟睡/);assert.deepEqual(errors,[]);
+ console.log({drowsy:true,sleeping:true,noiseSetting:true,touchWakeWhilePaused:true,returnedToSleep:true,pageErrors:errors});
+}finally{await browser.close()}})().catch(e=>{console.error(e);process.exit(1)});

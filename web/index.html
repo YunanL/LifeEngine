@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Life Engine · 生命实验室</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+<header><div class="brand"><span class="mark">le.</span><div><strong>LIFE ENGINE</strong><span>人工生命 · 性格与刺激实验室</span></div></div><div class="session"><span id="status">正在连接本地引擎</span><code id="run-id"></code></div><nav><a href="/api/export.csv" download>导出 CSV</a><a href="/api/export.json" download>完整 JSON</a></nav></header>
+<main>
+  <section class="intro"><div><div class="eyebrow">ARTIFICIAL LIFE / LOCAL LAB</div><h1>相同的世界，不同的反应。</h1><p>改变性格，施加刺激，观察内部状态如何变成行为。</p></div><div class="clock"><span>模拟时间</span><strong id="clock">00:00</strong><small>每一步 = 1 秒模拟时间</small></div></section>
+  <section class="toolbar" aria-label="模拟控制"><div class="controls"><button id="play" class="primary">开始运行</button><button id="step">单步 +1s</button><button id="advance">推进 60s</button><button id="open-eyes">小怪兽表情</button><button id="open-voice">声音实验台</button><label>速度 <select id="speed"><option value="1">1×</option><option value="5" selected>5×</option><option value="20">20×</option><option value="60">60×</option></select></label></div><div class="controls"><label>种子 <input type="number" id="seed" value="42" min="0" max="2147483647"></label><button id="reset">按当前种子重开</button><button id="new-seed">换种子重开</button></div></section>
+  <section class="audio-toolbar" aria-label="声音控制"><button id="audio-toggle">开启声音</button><button id="audio-test">试听电脑叫声</button><label>播放音量 <input id="audio-volume" type="range" min="0" max=".6" step=".01" value=".35"></label><span id="voice-status">施加刺激或开始运行时自动开启电脑声音</span><span class="hint">实验会自动保存，重启服务可恢复。</span></section>
+  <section class="device-toolbar" aria-label="ESP32 显示同步">
+    <div><strong>ESP32 · USB 表情同步</strong><p class="hint">小牛以原生 320×320 像素同步到板子；刺激、手动表情和注视一起更新。</p></div>
+    <div class="device-choice"><label for="device-creature">板上小牛性格</label><select id="device-creature" aria-label="板上小牛性格"></select><span class="hint">已连接时立即同步，电脑叫声也跟随这只小牛。</span></div>
+    <div class="device-controls"><label for="device-port" class="sr-only">USB 串口</label><select id="device-port" aria-label="USB 串口"></select><button id="device-refresh">刷新串口</button><button id="device-connect">连接板子</button><button id="device-disconnect" disabled>断开</button></div>
+    <div class="device-readout"><span id="device-status" role="status">正在检查设备…</span><span id="device-pet">跟随当前选中的个体</span></div>
+  </section>
+  <section class="camera-panel panel" aria-label="摄像头与人脸跟随">
+    <div class="camera-info"><h2>看着你 · 人脸跟随</h2><p class="hint">开启后，小牛的眼睛会跟随你的位置。画面只在本机处理，不上传、不保存。</p><div class="controls"><button id="camera-toggle">开启摄像头</button><label><input type="checkbox" id="camera-follow" checked> 眼睛跟随</label></div><p id="camera-status" class="hint" role="status" aria-live="polite">摄像头未开启</p></div>
+    <div id="camera-preview" class="camera-preview" hidden><video id="camera-video" autoplay muted playsinline></video><canvas id="camera-overlay" aria-hidden="true"></canvas></div>
+  </section>
+  <div id="error" role="alert" hidden></div>
+  <div class="workspace">
+    <aside>
+      <section class="panel"><div class="section-title"><h2>实验个体</h2><span>最多 6 只</span></div><p class="hint">勾选后重开实验。所有个体接收同一刺激，初始状态相同。</p><div id="preset-list"></div><label class="range-label" for="randomness"><span>随机程度</span><output id="random-value">35%</output></label><input id="randomness" type="range" min="0" max="1" step=".01" value=".35"><p class="hint">控制反应波动、行为抽样与保持时长。0 为确定性选择；同种子与同操作可复现。</p><label class="check"><input id="ambient" type="checkbox">随机环境事件</label><p class="hint">独立于行为随机性；开启后偶尔出现轻声和新物体。</p></section>
+      <section class="panel"><div class="section-title"><h2>外界刺激</h2><span>作用于全部个体</span></div><label class="field">刺激类型<select id="event-type"></select></label><label class="field">来源<select id="source"><option value="owner">主人</option><option value="stranger">陌生人</option><option value="environment">环境</option><option value="self">自身反馈</option></select></label><div class="slider-control"><label class="range-label" for="intensity">强度<output id="intensity-value">50%</output></label><input type="range" id="intensity" min="0" max="1" step=".01" value=".5"></div><div class="slider-control"><label class="range-label" for="duration">持续时间<output id="duration-value">8s</output></label><input type="range" id="duration" min="1" max="120" value="8"></div><div class="slider-control"><label class="range-label" for="novelty">新奇度<output id="novelty-value">80%</output></label><input type="range" id="novelty" min="0" max="1" step=".01" value=".8"></div><div class="slider-control"><label class="range-label" for="suddenness">突然程度<output id="suddenness-value">50%</output></label><input type="range" id="suddenness" min="0" max="1" step=".01" value=".5"></div><button id="stimulate" class="primary wide">施加刺激</button><p id="stimulus-feedback" class="hint" role="status" aria-live="polite"></p><p class="hint">暂停时先记录瞬时反应；运行或单步后，持续影响才会累积。主人出现/离开为瞬时事件。</p></section>
+      <section class="panel"><h2>自动实验</h2><label class="field"><span class="sr-only">实验场景</span><select id="scenario"></select></label><p class="hint" id="scenario-description"></p><button id="start-scenario" class="wide">重开并运行场景</button><p id="scenario-status" class="hint"></p></section>
+    </aside>
+    <div class="main-column">
+      <section><div class="section-title"><h2>生命观察窗</h2><span>点击卡片或上方性格选择框，切换板子上的小牛</span></div><div id="creatures" class="creatures"></div></section>
+      <section class="panel chart-panel"><div class="section-title"><div><h2>状态轨迹</h2><p class="hint">显示最近 600 秒 · 刻度固定 0–100 · 竖线标记刺激</p></div><select id="chart-mode" aria-label="曲线模式"><option value="compare">同一状态 · 比较个体</option><option value="individual">同一个体 · 比较状态</option></select></div><div class="chart-controls"><select id="chart-state" aria-label="比较状态"></select><div id="chart-legend"></div></div><canvas id="chart" role="img" aria-label="状态随模拟时间变化曲线；精确数值见下方状态列表"></canvas><p class="hint">完整轨迹保存在 SQLite，并可导出 CSV；手动刺激的瞬时变化会在下一个时间点进入曲线。</p></section>
+      <section class="panel"><div class="section-title"><div><h2 id="detail-title">个体参数</h2><p class="hint">性格与状态均可直接调整。手动修改会写入实验记录。</p></div><div class="tabs"><button data-tab="state">内部状态</button><button data-tab="traits">性格参数</button><button class="active" data-tab="mind">注意与预期</button><button data-tab="voice">声音与学话</button><button data-tab="learning">学习与成长</button><button data-tab="body">身体表达</button><button data-tab="decision">决策与表达</button><button data-tab="memory">记忆与评价</button></div></div><div id="detail"></div></section>
+      <section class="panel"><div class="section-title"><h2>外界事件记录</h2><span id="event-count"></span></div><div id="event-log" class="event-log"></div></section>
+      <footer>实验模型 v0.2 · 规则动力学与本地统计学习。声带、注意、预期、反馈与词样均可检查；受限学话与候选搜索尚未经过长期真实用户验证。</footer>
+    </div>
+  </div>
+</main><script src="/eyes.js"></script><script src="/audio.js"></script><script src="/lab.js"></script><script src="/hardware.js"></script><script src="/dom.js"></script><script src="/camera.js"></script><script src="/app.js"></script>
+</body></html>
